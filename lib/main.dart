@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config/supabase_config.dart';
+import 'l10n/app_localizations.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
@@ -12,6 +14,7 @@ import 'state/providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('bn');
   await Supabase.initialize(
     url: supabaseUrl,
     publishableKey: supabasePublishableKey,
@@ -31,9 +34,13 @@ class CostPilotApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final locale = ref.watch(appLocaleProvider);
     return MaterialApp(
       title: 'CostPilot',
       debugShowCheckedModeBanner: false,
+      locale: locale,
+      supportedLocales: const [Locale('en'), Locale('bn')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       themeMode: themeMode,
       theme: _buildTheme(Brightness.light),
       darkTheme: _buildTheme(Brightness.dark),
@@ -148,7 +155,7 @@ class _AuthGateState extends ConsumerState<AuthGate> {
   Widget build(BuildContext context) {
     ref.watch(authStateProvider);
     final session = ref.watch(supabaseClientProvider).auth.currentSession;
-    if (session == null) {
+    if (session == null || ref.watch(passwordRecoveryInProgressProvider)) {
       _failedUserId = null;
       return const AuthScreen();
     }
@@ -230,22 +237,24 @@ class _AccountLoadError extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Could not load your account data',
+                    appText(context, 'Could not load your account data'),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Check your internet connection and try again, or continue '
-                    'with this device’s saved data.',
+                  Text(
+                    appText(
+                      context,
+                      'Check your internet connection and try again, or continue with this device’s saved data.',
+                    ),
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: onRetry,
-                    child: const Text('Try again'),
+                    child: Text(appText(context, 'Try again')),
                   ),
                   TextButton(
                     onPressed: onContinueOffline,
-                    child: const Text('Continue offline'),
+                    child: Text(appText(context, 'Continue offline')),
                   ),
                 ],
               ),

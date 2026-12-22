@@ -18,6 +18,8 @@ final authStateProvider = StreamProvider<AuthState>(
   (ref) => ref.watch(supabaseClientProvider).auth.onAuthStateChange,
 );
 
+final passwordRecoveryInProgressProvider = StateProvider<bool>((ref) => false);
+
 final supabaseFinanceServiceProvider = Provider<SupabaseFinanceService>(
   (ref) => SupabaseFinanceService(ref.watch(supabaseClientProvider)),
 );
@@ -30,3 +32,13 @@ final financeProvider = StateNotifierProvider<FinanceController, FinanceState>(
 );
 
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.light);
+
+final appLocaleProvider = StateProvider<Locale>((ref) {
+  final preferences = ref.watch(preferencesProvider);
+  final savedLanguage = preferences.getString('costpilot.language');
+  if (savedLanguage == 'bn') return const Locale('bn');
+  if (savedLanguage == 'en') return const Locale('en');
+  final deviceLanguage =
+      WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+  return Locale(deviceLanguage == 'bn' ? 'bn' : 'en');
+});

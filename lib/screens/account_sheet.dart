@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/app_localizations.dart';
 import '../state/providers.dart';
 
 Future<void> showAccountSheet(BuildContext context) {
@@ -35,7 +36,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
         MediaQuery.viewInsetsOf(context).bottom + 24,
       ),
       child: user == null
-          ? const Text('Sign in to manage your CostPilot account.')
+          ? Text(appText(context, 'Sign in to manage your CostPilot account.'))
           : SingleChildScrollView(
               child: _buildAccount(user.email),
             ),
@@ -48,35 +49,35 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'Account',
+          appText(context, 'Account'),
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
         ),
         const SizedBox(height: 8),
-        Text(email ?? 'Signed in'),
+        Text(email ?? appText(context, 'Signed in')),
         const SizedBox(height: 16),
         OutlinedButton.icon(
           onPressed: _isWorking ? null : _syncNow,
           icon: const Icon(Icons.sync_rounded),
-          label: const Text('Sync now'),
+          label: Text(appText(context, 'Sync now')),
         ),
         OutlinedButton.icon(
           onPressed: _isWorking ? null : _importDeviceData,
           icon: const Icon(Icons.cloud_upload_outlined),
-          label: const Text('Import device data'),
+          label: Text(appText(context, 'Import device data')),
         ),
         if (_message != null) ...[
           const SizedBox(height: 8),
           Text(
-            _message!,
+            appText(context, _message!),
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ],
         const SizedBox(height: 8),
         TextButton(
           onPressed: _isWorking ? null : _signOut,
-          child: const Text('Sign out'),
+          child: Text(appText(context, 'Sign out')),
         ),
       ],
     );
@@ -86,21 +87,22 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Import device data?'),
+            title: Text(appText(context, 'Import device data?')),
             content: Text(
-              'Upload $transactionCount locally saved transactions and this '
-              'device’s budget limits to your account? Matching records will '
-              'be updated. This may include demo entries from an older app '
-              'version; only import if these records belong to you.',
+              appText(
+                context,
+                'Upload {count} locally saved transactions and this device’s budget limits to your account? Matching records will be updated. This may include demo entries from an older app version; only import if these records belong to you.',
+                values: {'count': transactionCount},
+              ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
+                child: Text(appText(context, 'Cancel')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Import and sync'),
+                child: Text(appText(context, 'Import and sync')),
               ),
             ],
           ),

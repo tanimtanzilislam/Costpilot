@@ -1,17 +1,13 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../analytics/monthly_finance.dart';
+import '../l10n/app_localizations.dart';
 import '../models/finance_transaction.dart';
 import '../state/providers.dart';
 import 'account_sheet.dart';
 import 'settings_screen.dart';
-
-String formatMoney(num amount) =>
-    NumberFormat.currency(locale: 'en_BD', symbol: '৳', decimalDigits: 0)
-        .format(amount);
 
 List<FinanceTransaction> thisMonthTransactions(
   List<FinanceTransaction> transactions,
@@ -67,8 +63,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Could not sync Supabase data: '
-              '${error.toString().replaceFirst('Bad state: ', '')}',
+              appText(
+                context,
+                'Could not sync Supabase data: {error}',
+                values: {
+                  'error': error.toString().replaceFirst('Bad state: ', ''),
+                },
+              ),
             ),
           ),
         );
@@ -113,7 +114,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Settings',
+            tooltip: appText(context, 'Settings'),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const SettingsScreen(),
@@ -122,7 +123,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             icon: const Icon(Icons.settings_outlined),
           ),
           IconButton(
-            tooltip: 'Account and cloud sync',
+            tooltip: appText(context, 'Account and cloud sync'),
             onPressed: () => showAccountSheet(context),
             icon: Icon(
               ref.read(supabaseClientProvider).auth.currentUser == null
@@ -131,7 +132,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
           IconButton(
-            tooltip: 'Toggle theme',
+            tooltip: appText(context, 'Toggle theme'),
             onPressed: () {
               ref.read(themeModeProvider.notifier).state =
                   themeMode == ThemeMode.dark
@@ -154,29 +155,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => showTransactionSheet(context, ref),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Add transaction'),
+        label: Text(appText(context, 'Add transaction')),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) =>
             setState(() => _selectedIndex = index),
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.grid_view_rounded),
-            label: 'Home',
+            label: appText(context, 'Home'),
           ),
           NavigationDestination(
             icon: Icon(Icons.swap_horiz_rounded),
-            label: 'Activity',
+            label: appText(context, 'Activity'),
           ),
           NavigationDestination(
             icon: Icon(Icons.account_balance_wallet_rounded),
-            label: 'Budgets',
+            label: appText(context, 'Budgets'),
           ),
           NavigationDestination(
             icon: Icon(Icons.bar_chart_rounded),
-            label: 'Reports',
+            label: appText(context, 'Reports'),
           ),
         ],
       ),
@@ -195,14 +196,14 @@ class DashboardTab extends ConsumerWidget {
     final expenses = totalFor(rows, TransactionType.expense);
     final balance = income - expenses;
     final savingsRate = income == 0 ? 0 : (balance / income * 100).round();
-    final month = DateFormat('MMMM yyyy').format(DateTime.now());
+    final month = localizedDate(context, 'MMMM yyyy', DateTime.now());
     final email = ref.watch(supabaseClientProvider).auth.currentUser?.email;
     final username = email?.split('@').first.trim();
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 100),
       children: [
         Text(
-          'YOUR MONEY AT A GLANCE',
+          appText(context, 'YOUR MONEY AT A GLANCE'),
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: Theme.of(context).colorScheme.primary,
                 letterSpacing: 1.1,
@@ -211,7 +212,15 @@ class DashboardTab extends ConsumerWidget {
         ),
         const SizedBox(height: 7),
         Text(
-          'Welcome back, ${username == null || username.isEmpty ? 'there' : username}',
+          appText(
+            context,
+            'Welcome back, {name}',
+            values: {
+              'name': username == null || username.isEmpty
+                  ? appText(context, 'there')
+                  : username,
+            },
+          ),
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.8,
@@ -219,7 +228,10 @@ class DashboardTab extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Here’s what’s happening with your money this month.',
+          appText(
+            context,
+            'Here’s what’s happening with your money this month.',
+          ),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -228,32 +240,50 @@ class DashboardTab extends ConsumerWidget {
         _SummaryGrid(
           items: [
             _SummaryItem(
-              label: 'Total balance',
-              value: formatMoney(balance),
-              hint: 'This month',
+              label: appText(context, 'Total balance'),
+              value: localizedMoney(context, balance),
+              hint: appText(context, 'This month'),
               icon: Icons.account_balance_wallet_outlined,
               tint: const Color(0xFFE6F4ED),
             ),
             _SummaryItem(
-              label: 'Income',
-              value: formatMoney(income),
-              hint:
-                  '${rows.where((item) => item.type == TransactionType.income).length} deposits',
+              label: appText(context, 'Income'),
+              value: localizedMoney(context, income),
+              hint: appText(
+                context,
+                '{count} deposits',
+                values: {
+                  'count': rows
+                      .where((item) => item.type == TransactionType.income)
+                      .length,
+                },
+              ),
               icon: Icons.south_west_rounded,
               tint: const Color(0xFFEAF2FC),
             ),
             _SummaryItem(
-              label: 'Expenses',
-              value: formatMoney(expenses),
-              hint:
-                  '${rows.where((item) => item.type == TransactionType.expense).length} transactions',
+              label: appText(context, 'Expenses'),
+              value: localizedMoney(context, expenses),
+              hint: appText(
+                context,
+                '{count} transactions',
+                values: {
+                  'count': rows
+                      .where((item) => item.type == TransactionType.expense)
+                      .length,
+                },
+              ),
               icon: Icons.north_east_rounded,
               tint: const Color(0xFFFFF0E8),
             ),
             _SummaryItem(
-              label: 'Savings',
-              value: formatMoney(balance),
-              hint: '$savingsRate% of income',
+              label: appText(context, 'Savings'),
+              value: localizedMoney(context, balance),
+              hint: appText(
+                context,
+                '{rate}% of income',
+                values: {'rate': savingsRate},
+              ),
               icon: Icons.savings_outlined,
               tint: const Color(0xFFF0EDFF),
             ),
@@ -409,14 +439,14 @@ class _CashFlowCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Cash flow',
+              appText(context, 'Cash flow'),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
             ),
             const SizedBox(height: 3),
             Text(
-              'Income and expenses over the last 7 days',
+              appText(context, 'Income and expenses over the last 7 days'),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -470,7 +500,7 @@ class _CashFlowCard extends StatelessWidget {
                           return Padding(
                             padding: const EdgeInsets.only(top: 7),
                             child: Text(
-                              DateFormat('E').format(days[index]),
+                              localizedDate(context, 'E', days[index]),
                               style: Theme.of(context).textTheme.labelSmall,
                             ),
                           );
@@ -495,9 +525,12 @@ class _CashFlowCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _LegendDot(color: primary, label: 'Income'),
+                _LegendDot(color: primary, label: appText(context, 'Income')),
                 const SizedBox(width: 18),
-                const _LegendDot(color: Color(0xFFC9DF8B), label: 'Expenses'),
+                _LegendDot(
+                  color: const Color(0xFFC9DF8B),
+                  label: appText(context, 'Expenses'),
+                ),
               ],
             ),
           ],
@@ -575,7 +608,7 @@ class _BudgetOverviewCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Monthly budget',
+                        appText(context, 'Monthly budget'),
                         style:
                             Theme.of(context).textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w800,
@@ -594,7 +627,11 @@ class _BudgetOverviewCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${expenseCategories.length} categories',
+                  appText(
+                    context,
+                    '{count} categories',
+                    values: {'count': expenseCategories.length},
+                  ),
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -606,7 +643,7 @@ class _BudgetOverviewCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${formatMoney(totalSpent)} / ${formatMoney(totalBudget)}',
+                    '${localizedMoney(context, totalSpent)} / ${localizedMoney(context, totalBudget)}',
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
@@ -635,14 +672,17 @@ class _BudgetOverviewCard extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        category.name,
+                        localizedCategory(context, category.name),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),
                       ),
                     ),
                     Text(
-                      formatMoney(spentByCategory[category.name] ?? 0),
+                      localizedMoney(
+                        context,
+                        spentByCategory[category.name] ?? 0,
+                      ),
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -671,16 +711,20 @@ class _RecentTransactionsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Recent transactions',
+              appText(context, 'Recent transactions'),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
             ),
             const SizedBox(height: 8),
             if (transactions.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 22),
-                child: Center(child: Text('No transactions this month yet.')),
+                child: Center(
+                  child: Text(
+                    appText(context, 'No transactions this month yet.'),
+                  ),
+                ),
               )
             else
               for (final transaction in transactions)
@@ -711,7 +755,7 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 100),
       children: [
         Text(
-          'Every little money move, all in one place.',
+          appText(context, 'Every little money move, all in one place.'),
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -734,8 +778,17 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                   padding: const EdgeInsets.all(28),
                   child: Center(
                     child: Text(
-                      'No transactions for '
-                      '${DateFormat('MMMM yyyy').format(_selectedMonth)}.',
+                      appText(
+                        context,
+                        'No transactions for {month}.',
+                        values: {
+                          'month': localizedDate(
+                            context,
+                            'MMMM yyyy',
+                            _selectedMonth,
+                          ),
+                        },
+                      ),
                     ),
                   ),
                 )
@@ -779,13 +832,13 @@ class _MonthPicker extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Previous month',
+            tooltip: appText(context, 'Previous month'),
             onPressed: onPrevious,
             icon: const Icon(Icons.chevron_left_rounded),
           ),
           Expanded(
             child: Text(
-              DateFormat('MMMM yyyy').format(month),
+              localizedDate(context, 'MMMM yyyy', month),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
@@ -793,7 +846,7 @@ class _MonthPicker extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Next month',
+            tooltip: appText(context, 'Next month'),
             onPressed: canGoForward ? onNext : null,
             icon: const Icon(Icons.chevron_right_rounded),
           ),
@@ -838,7 +891,8 @@ class TransactionTile extends StatelessWidget {
         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
       ),
       subtitle: Text(
-        '${transaction.category} · ${DateFormat('MMM d').format(transaction.date)}',
+        '${localizedCategory(context, transaction.category)} · '
+        '${localizedDate(context, 'MMM d', transaction.date)}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -849,7 +903,8 @@ class TransactionTile extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                '${isIncome ? '+' : '−'}${formatMoney(transaction.amount)}',
+                '${isIncome ? '+' : '−'}'
+                '${localizedMoney(context, transaction.amount)}',
                 maxLines: 1,
                 overflow: TextOverflow.fade,
                 style: TextStyle(
@@ -862,13 +917,13 @@ class TransactionTile extends StatelessWidget {
             if (onEdit != null) ...[
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: 'Edit transaction',
+                tooltip: appText(context, 'Edit transaction'),
                 onPressed: onEdit,
                 icon: const Icon(Icons.edit_outlined, size: 18),
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: 'Delete transaction',
+                tooltip: appText(context, 'Delete transaction'),
                 onPressed: onDelete,
                 icon: const Icon(Icons.delete_outline_rounded, size: 18),
               ),
@@ -894,7 +949,17 @@ class BudgetsTab extends ConsumerWidget {
           children: [
             Expanded(
               child: Text(
-                'Spending limits for ${DateFormat('MMMM').format(DateTime.now())}',
+                appText(
+                  context,
+                  'Spending limits for {month}',
+                  values: {
+                    'month': localizedDate(
+                      context,
+                      'MMMM',
+                      DateTime.now(),
+                    ),
+                  },
+                ),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -903,7 +968,7 @@ class BudgetsTab extends ConsumerWidget {
             TextButton.icon(
               onPressed: () => showBudgetEditor(context, ref, state.budgets),
               icon: const Icon(Icons.tune_rounded, size: 18),
-              label: const Text('Edit'),
+              label: Text(appText(context, 'Edit')),
             ),
           ],
         ),
@@ -928,7 +993,10 @@ class BudgetsTab extends ConsumerWidget {
         ),
         const SizedBox(height: 15),
         Text(
-          'A budget is a guide, not a rulebook. Adjust your limits as your month changes.',
+          appText(
+            context,
+            'A budget is a guide, not a rulebook. Adjust your limits as your month changes.',
+          ),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -965,12 +1033,13 @@ class _BudgetCategoryTile extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  category.name,
+                  localizedCategory(context, category.name),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
               Text(
-                '${formatMoney(spent)} / ${formatMoney(budget)}',
+                '${localizedMoney(context, spent)} / '
+                '${localizedMoney(context, budget)}',
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -992,7 +1061,11 @@ class _BudgetCategoryTile extends StatelessWidget {
           Align(
             alignment: Alignment.centerRight,
             child: Text(
-              '${(progress * 100).round()}% used',
+              appText(
+                context,
+                '{rate}% used',
+                values: {'rate': (progress * 100).round()},
+              ),
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -1046,7 +1119,10 @@ class _ReportsTabState extends ConsumerState<ReportsTab> {
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 100),
       children: [
         Text(
-          'A clearer picture of how you earn, spend, and save.',
+          appText(
+            context,
+            'A clearer picture of how you earn, spend, and save.',
+          ),
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -1067,16 +1143,16 @@ class _ReportsTabState extends ConsumerState<ReportsTab> {
           children: [
             Expanded(
               child: _ReportMetric(
-                title: 'Income',
-                value: formatMoney(income),
+                title: appText(context, 'Income'),
+                value: localizedMoney(context, income),
                 icon: Icons.south_west_rounded,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: _ReportMetric(
-                title: 'Expenses',
-                value: formatMoney(expenses),
+                title: appText(context, 'Expenses'),
+                value: localizedMoney(context, expenses),
                 icon: Icons.north_east_rounded,
               ),
             ),
@@ -1096,16 +1172,28 @@ class _ReportsTabState extends ConsumerState<ReportsTab> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Spending by category · '
-                  '${DateFormat('MMMM yyyy').format(_selectedMonth)}',
+                  appText(
+                    context,
+                    'Spending by category · {month}',
+                    values: {
+                      'month': localizedDate(
+                        context,
+                        'MMMM yyyy',
+                        _selectedMonth,
+                      ),
+                    },
+                  ),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                 ),
                 const SizedBox(height: 16),
                 if (categories.isEmpty)
-                  const Text(
-                    'Add expenses in this month to see the breakdown.',
+                  Text(
+                    appText(
+                      context,
+                      'Add expenses in this month to see the breakdown.',
+                    ),
                   )
                 else
                   for (final item in categories) ...[
@@ -1113,9 +1201,13 @@ class _ReportsTabState extends ConsumerState<ReportsTab> {
                       children: [
                         Text(item.category.icon),
                         const SizedBox(width: 9),
-                        Expanded(child: Text(item.category.name)),
+                        Expanded(
+                          child: Text(
+                            localizedCategory(context, item.category.name),
+                          ),
+                        ),
                         Text(
-                          formatMoney(item.amount),
+                          localizedMoney(context, item.amount),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ],
@@ -1147,8 +1239,18 @@ class _ReportsTabState extends ConsumerState<ReportsTab> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'You saved ${formatMoney(income - expenses)} in '
-                    '${DateFormat('MMMM yyyy').format(_selectedMonth)}.',
+                    appText(
+                      context,
+                      'You saved {amount} in {month}.',
+                      values: {
+                        'amount': localizedMoney(context, income - expenses),
+                        'month': localizedDate(
+                          context,
+                          'MMMM yyyy',
+                          _selectedMonth,
+                        ),
+                      },
+                    ),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -1201,14 +1303,14 @@ class _MonthlyComparisonCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Monthly comparison',
+              appText(context, 'Monthly comparison'),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
             ),
             const SizedBox(height: 3),
             Text(
-              'Income and expenses over the last 6 months',
+              appText(context, 'Income and expenses over the last 6 months'),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -1262,7 +1364,11 @@ class _MonthlyComparisonCard extends StatelessWidget {
                           return Padding(
                             padding: const EdgeInsets.only(top: 7),
                             child: Text(
-                              DateFormat('MMM').format(months[index].month),
+                              localizedDate(
+                                context,
+                                'MMM',
+                                months[index].month,
+                              ),
                               style: Theme.of(context).textTheme.labelSmall,
                             ),
                           );
@@ -1287,22 +1393,25 @@ class _MonthlyComparisonCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _LegendDot(color: primary, label: 'Income'),
+                _LegendDot(color: primary, label: appText(context, 'Income')),
                 const SizedBox(width: 18),
-                const _LegendDot(color: Color(0xFFC9DF8B), label: 'Expenses'),
+                _LegendDot(
+                  color: const Color(0xFFC9DF8B),
+                  label: appText(context, 'Expenses'),
+                ),
               ],
             ),
             const SizedBox(height: 14),
             const Divider(height: 1),
             const SizedBox(height: 12),
             _MonthlyInsight(
-              label: 'Highest recorded income',
+              label: appText(context, 'Highest recorded income'),
               summary: highestIncome,
               income: true,
             ),
             const SizedBox(height: 8),
             _MonthlyInsight(
-              label: 'Highest recorded expenses',
+              label: appText(context, 'Highest recorded expenses'),
               summary: highestExpenses,
               income: false,
             ),
@@ -1341,14 +1450,29 @@ class _MonthlyInsight extends StatelessWidget {
         Expanded(
           child: Text(
             summary == null
-                ? '$label · Add records to compare months'
-                : '$label · ${DateFormat('MMMM yyyy').format(summary!.month)}',
+                ? appText(
+                    context,
+                    '{label} · Add records to compare months',
+                    values: {'label': label},
+                  )
+                : appText(
+                    context,
+                    '{label} · {month}',
+                    values: {
+                      'label': label,
+                      'month': localizedDate(
+                        context,
+                        'MMMM yyyy',
+                        summary!.month,
+                      ),
+                    },
+                  ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
         if (amount != null)
           Text(
-            formatMoney(amount),
+            localizedMoney(context, amount),
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -1441,22 +1565,25 @@ Future<void> showTransactionSheet(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    existing == null ? 'Add transaction' : 'Edit transaction',
+                    appText(
+                      context,
+                      existing == null ? 'Add transaction' : 'Edit transaction',
+                    ),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
                   ),
                   const SizedBox(height: 16),
                   SegmentedButton<TransactionType>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: TransactionType.expense,
-                        label: Text('Expense'),
+                        label: Text(appText(context, 'Expense')),
                         icon: Icon(Icons.north_east_rounded),
                       ),
                       ButtonSegment(
                         value: TransactionType.income,
-                        label: Text('Income'),
+                        label: Text(appText(context, 'Income')),
                         icon: Icon(Icons.south_west_rounded),
                       ),
                     ],
@@ -1474,13 +1601,13 @@ Future<void> showTransactionSheet(
                   TextFormField(
                     controller: titleController,
                     maxLength: 60,
-                    decoration: const InputDecoration(
-                      labelText: 'Description',
-                      hintText: 'e.g. Lunch with friends',
+                    decoration: InputDecoration(
+                      labelText: appText(context, 'Description'),
+                      hintText: appText(context, 'e.g. Lunch with friends'),
                       counterText: '',
                     ),
                     validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Add a description'
+                        ? appText(context, 'Add a description')
                         : null,
                   ),
                   const SizedBox(height: 12),
@@ -1488,26 +1615,28 @@ Future<void> showTransactionSheet(
                     controller: amountController,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Amount',
+                    decoration: InputDecoration(
+                      labelText: appText(context, 'Amount'),
                       prefixText: '৳ ',
                     ),
                     validator: (value) {
                       final amount = double.tryParse(value ?? '');
                       return amount == null || !amount.isFinite || amount <= 0
-                          ? 'Enter an amount above zero'
+                          ? appText(context, 'Enter an amount above zero')
                           : null;
                     },
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Category'),
+                    decoration: InputDecoration(
+                      labelText: appText(context, 'Category'),
+                    ),
                     items: categoryOptions
                         .map(
                           (item) => DropdownMenuItem(
                             value: item,
-                            child: Text(item),
+                            child: Text(localizedCategory(context, item)),
                           ),
                         )
                         .toList(),
@@ -1518,14 +1647,14 @@ Future<void> showTransactionSheet(
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: paymentMethod,
-                    decoration: const InputDecoration(
-                      labelText: 'Payment method',
+                    decoration: InputDecoration(
+                      labelText: appText(context, 'Payment method'),
                     ),
                     items: paymentMethods
                         .map(
                           (item) => DropdownMenuItem(
                             value: item,
-                            child: Text(item),
+                            child: Text(localizedPaymentMethod(context, item)),
                           ),
                         )
                         .toList(),
@@ -1549,7 +1678,9 @@ Future<void> showTransactionSheet(
                       }
                     },
                     icon: const Icon(Icons.calendar_today_rounded, size: 18),
-                    label: Text(DateFormat('EEE, MMM d, y').format(date)),
+                    label: Text(
+                      localizedDate(context, 'EEE, MMM d, y', date),
+                    ),
                   ),
                   const SizedBox(height: 18),
                   SizedBox(
@@ -1577,14 +1708,27 @@ Future<void> showTransactionSheet(
                         } catch (error) {
                           if (sheetContext.mounted) {
                             ScaffoldMessenger.of(sheetContext).showSnackBar(
-                              SnackBar(content: Text('Could not save: $error')),
+                              SnackBar(
+                                content: Text(
+                                  appText(
+                                    context,
+                                    'Could not save: {error}',
+                                    values: {'error': '$error'},
+                                  ),
+                                ),
+                              ),
                             );
                           }
                         }
                       },
                       icon: const Icon(Icons.check_rounded),
                       label: Text(
-                        existing == null ? 'Save transaction' : 'Save changes',
+                        appText(
+                          context,
+                          existing == null
+                              ? 'Save transaction'
+                              : 'Save changes',
+                        ),
                       ),
                     ),
                   ),
@@ -1608,16 +1752,22 @@ Future<void> _confirmDelete(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Delete transaction?'),
-      content: Text('“${transaction.title}” will be removed.'),
+      title: Text(appText(context, 'Delete transaction?')),
+      content: Text(
+        appText(
+          context,
+          '“{title}” will be removed.',
+          values: {'title': transaction.title},
+        ),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          child: Text(appText(context, 'Cancel')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Delete'),
+          child: Text(appText(context, 'Delete')),
         ),
       ],
     ),
@@ -1628,7 +1778,15 @@ Future<void> _confirmDelete(
   } catch (error) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not delete: $error')),
+        SnackBar(
+          content: Text(
+            appText(
+              context,
+              'Could not delete: {error}',
+              values: {'error': '$error'},
+            ),
+          ),
+        ),
       );
     }
   }
@@ -1666,7 +1824,7 @@ Future<void> showBudgetEditor(
             shrinkWrap: true,
             children: [
               Text(
-                'Edit monthly limits',
+                appText(sheetContext, 'Edit monthly limits'),
                 style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -1678,13 +1836,17 @@ Future<void> showBudgetEditor(
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
-                    labelText: '${category.icon}  ${category.name}',
+                    labelText:
+                        '${category.icon}  ${localizedCategory(sheetContext, category.name)}',
                     prefixText: '৳ ',
                   ),
                   validator: (value) {
                     final amount = double.tryParse(value ?? '');
                     return amount == null || !amount.isFinite || amount < 0
-                        ? 'Enter zero or a positive amount'
+                        ? appText(
+                            sheetContext,
+                            'Enter zero or a positive amount',
+                          )
                         : null;
                   },
                 ),
@@ -1710,12 +1872,19 @@ Future<void> showBudgetEditor(
                     if (sheetContext.mounted) {
                       ScaffoldMessenger.of(sheetContext).showSnackBar(
                         SnackBar(
-                            content: Text('Could not save limits: $error')),
+                          content: Text(
+                            appText(
+                              sheetContext,
+                              'Could not save limits: {error}',
+                              values: {'error': '$error'},
+                            ),
+                          ),
+                        ),
                       );
                     }
                   }
                 },
-                child: const Text('Save limits'),
+                child: Text(appText(sheetContext, 'Save limits')),
               ),
             ],
           ),

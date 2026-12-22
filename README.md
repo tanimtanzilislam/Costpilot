@@ -4,6 +4,13 @@ CostPilot is an Android-only Flutter app for tracking monthly income, expenses,
 category budgets, and spending summaries. It keeps a local copy with
 `shared_preferences` and can sync signed-in accounts with Supabase.
 
+## Languages
+
+The app is available in English and Bangla. On first launch it follows the
+device language when Bangla is selected; otherwise it starts in English. Users
+can change the language on the sign-in screen or under **Settings → Language**.
+The selection is saved on the device.
+
 ## Requirements
 
 - Flutter SDK with Dart 3.6 or newer
@@ -45,6 +52,11 @@ put a Supabase `service_role` or secret key in the Flutter app.
    retry countdown and temporarily disables signup/resend requests; users can
    still sign in during an email cooldown. For higher email volume, configure
    a custom SMTP provider and review **Authentication → Rate Limits**.
+   Password recovery is available from **Forgot password?** on the sign-in
+   screen. It sends a recovery email code; the user enters that code and a new
+   password in CostPilot. In **Authentication → Email Templates → Reset
+   Password**, include `{{ .Token }}` in the message so the one-time code is
+   visible to the user. Supabase still applies its email rate limits.
 3. Supabase Authentication stores account credentials in its protected
    `auth.users` system; passwords are not stored in the app's finance tables.
    The finance tables use each authenticated user's ID and Row Level Security
@@ -67,7 +79,7 @@ dismissed. Android always asks the user to confirm installation.
 
 To publish a release:
 
-1. Increase both values in `pubspec.yaml`, for example `version: 1.0.4+5`.
+1. Increase both values in `pubspec.yaml`, for example `version: 1.0.6+7`.
    The number after `+` is the Android version code and must increase on every
    release.
 2. Build the APK with
@@ -84,7 +96,7 @@ To publish a release:
    insert into public.app_versions
      (id, latest_version, version_code, apk_url, force_update, release_notes, updated_at)
    values
-     (1, '1.0.4', 5,
+     (1, '1.0.6', 7,
       'https://awoxirbvdqburzosgryt.supabase.co/storage/v1/object/public/costpilot-apk/app-release.apk',
       false, 'Describe the improvements and fixes in this release.', now())
    on conflict (id) do update set
@@ -128,7 +140,7 @@ without internet, the app offers the saved account data offline.
 - Add, edit, and delete income and expense transactions
 - Browse saved transaction history by month and compare monthly income/expenses
 - Category budgets with editable limits
-- Monthly spending breakdown and dark-mode toggle
+- Monthly spending breakdown, dark-mode toggle, and English/Bangla UI
 - On-device persistence and per-user Supabase sync for transactions and budgets
 - Supabase email/password authentication and Row Level Security
 

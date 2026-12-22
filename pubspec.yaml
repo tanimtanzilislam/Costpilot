@@ -1,7 +1,7 @@
 name: cost_pilot
 description: A personal finance app for managing monthly money.
 publish_to: "none"
-version: 1.0.4+5
+version: 1.0.6+7
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
