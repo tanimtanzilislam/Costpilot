@@ -1,0 +1,27 @@
+name: cost_pilot
+description: A personal finance app for managing monthly money.
+publish_to: "none"
+version: 1.0.4+5
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  fl_chart: ^0.70.2
+  flutter_riverpod: ^2.6.1
+  intl: ^0.20.2
+  shared_preferences: ^2.3.5
+  supabase_flutter: ^2.9.1
+  material_ui: ^1.14.0
+  package_info_plus: ^8.1.2
+  path_provider: ^2.1.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
