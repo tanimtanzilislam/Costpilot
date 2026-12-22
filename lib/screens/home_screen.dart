@@ -194,9 +194,15 @@ class DashboardTab extends ConsumerWidget {
     final rows = thisMonthTransactions(state.transactions);
     final income = totalFor(rows, TransactionType.income);
     final expenses = totalFor(rows, TransactionType.expense);
-    final balance = income - expenses;
-    final savingsRate = income == 0 ? 0 : (balance / income * 100).round();
-    final month = localizedDate(context, 'MMMM yyyy', DateTime.now());
+    final now = DateTime.now();
+    final savings = state.savingsForMonth(now);
+    final balance = availableBalance(
+      income: income,
+      expenses: expenses,
+      savings: savings,
+    );
+    final savingsRate = income == 0 ? 0 : (savings / income * 100).round();
+    final month = localizedDate(context, 'MMMM yyyy', now);
     final email = ref.watch(supabaseClientProvider).auth.currentUser?.email;
     final username = email?.split('@').first.trim();
     return ListView(
@@ -240,9 +246,9 @@ class DashboardTab extends ConsumerWidget {
         _SummaryGrid(
           items: [
             _SummaryItem(
-              label: appText(context, 'Total balance'),
+              label: appText(context, 'Available balance'),
               value: localizedMoney(context, balance),
-              hint: appText(context, 'This month'),
+              hint: appText(context, 'After expenses and savings'),
               icon: Icons.account_balance_wallet_outlined,
               tint: const Color(0xFFE6F4ED),
             ),
@@ -278,7 +284,7 @@ class DashboardTab extends ConsumerWidget {
             ),
             _SummaryItem(
               label: appText(context, 'Savings'),
-              value: localizedMoney(context, balance),
+              value: localizedMoney(context, savings),
               hint: appText(
                 context,
                 '{rate}% of income',
@@ -286,6 +292,14 @@ class DashboardTab extends ConsumerWidget {
               ),
               icon: Icons.savings_outlined,
               tint: const Color(0xFFF0EDFF),
+              actionTooltip: appText(context, 'Set monthly savings amount'),
+              onTap: () => _showMonthlySavingsDialog(
+                context,
+                ref,
+                month: now,
+                monthlyIncome: income,
+                currentSavings: savings,
+              ),
             ),
           ],
         ),
@@ -311,6 +325,8 @@ class _SummaryItem {
     required this.hint,
     required this.icon,
     required this.tint,
+    this.actionTooltip,
+    this.onTap,
   });
 
   final String label;
@@ -318,6 +334,8 @@ class _SummaryItem {
   final String hint;
   final IconData icon;
   final Color tint;
+  final String? actionTooltip;
+  final VoidCallback? onTap;
 }
 
 class _SummaryGrid extends StatelessWidget {
@@ -358,19 +376,36 @@ class _SummaryGrid extends StatelessWidget {
                                 ),
                       ),
                     ),
-                    Container(
-                      width: 29,
-                      height: 29,
-                      decoration: BoxDecoration(
-                        color: item.tint,
-                        borderRadius: BorderRadius.circular(9),
+                    if (item.onTap == null)
+                      Container(
+                        width: 29,
+                        height: 29,
+                        decoration: BoxDecoration(
+                          color: item.tint,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Icon(
+                          item.icon,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      )
+                    else
+                      IconButton(
+                        tooltip: item.actionTooltip,
+                        onPressed: item.onTap,
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 29,
+                          height: 29,
+                        ),
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          Icons.edit_outlined,
+                          size: 17,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ),
-                      child: Icon(
-                        item.icon,
-                        size: 16,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
                   ],
                 ),
                 const Spacer(),
@@ -1089,10 +1124,12 @@ class _ReportsTabState extends ConsumerState<ReportsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final allTransactions = ref.watch(financeProvider).transactions;
+    final state = ref.watch(financeProvider);
+    final allTransactions = state.transactions;
     final rows = transactionsInMonth(allTransactions, _selectedMonth);
     final income = totalFor(rows, TransactionType.income);
     final expenses = totalFor(rows, TransactionType.expense);
+    final savings = state.savingsForMonth(_selectedMonth);
     final summaries = summarizeMonths(allTransactions);
     final now = DateTime.now();
     final recentMonths = [
@@ -1241,9 +1278,9 @@ class _ReportsTabState extends ConsumerState<ReportsTab> {
                   child: Text(
                     appText(
                       context,
-                      'You saved {amount} in {month}.',
+                      'You allocated {amount} to savings in {month}.',
                       values: {
-                        'amount': localizedMoney(context, income - expenses),
+                        'amount': localizedMoney(context, savings),
                         'month': localizedDate(
                           context,
                           'MMMM yyyy',
@@ -1520,6 +1557,117 @@ class _ReportMetric extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _showMonthlySavingsDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  required DateTime month,
+  required double monthlyIncome,
+  required double currentSavings,
+}) async {
+  final formKey = GlobalKey<FormState>();
+  final savingsController = TextEditingController(
+    text: currentSavings.toStringAsFixed(2).replaceFirst(
+          RegExp(r'\.?0+$'),
+          '',
+        ),
+  );
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(appText(dialogContext, 'Set monthly savings')),
+      content: Form(
+        key: formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              appText(
+                dialogContext,
+                'Monthly income: {amount}',
+                values: {
+                  'amount': localizedMoney(dialogContext, monthlyIncome)
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              appText(
+                dialogContext,
+                'Savings must be less than monthly income.',
+              ),
+              style: Theme.of(dialogContext).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: savingsController,
+              autofocus: true,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: appText(dialogContext, 'Savings amount'),
+                prefixText: '৳ ',
+              ),
+              validator: (value) {
+                final amount = double.tryParse((value ?? '').trim());
+                if (amount == null || !amount.isFinite || amount < 0) {
+                  return appText(
+                    dialogContext,
+                    'Enter zero or a positive amount.',
+                  );
+                }
+                if (!isValidMonthlySavings(amount, monthlyIncome)) {
+                  return appText(
+                    dialogContext,
+                    'Savings must be less than monthly income.',
+                  );
+                }
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: Text(appText(dialogContext, 'Cancel')),
+        ),
+        FilledButton(
+          onPressed: () async {
+            if (!formKey.currentState!.validate()) return;
+            final amount = double.parse(savingsController.text.trim());
+            Navigator.of(dialogContext).pop();
+            try {
+              await ref
+                  .read(financeProvider.notifier)
+                  .saveMonthlySavings(month, amount);
+            } catch (error) {
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    appText(
+                      context,
+                      'Could not save savings: {error}',
+                      values: {
+                        'error':
+                            error.toString().replaceFirst('Bad state: ', ''),
+                      },
+                    ),
+                  ),
+                ),
+              );
+            }
+          },
+          child: Text(appText(dialogContext, 'Save savings')),
+        ),
+      ],
+    ),
+  );
+  savingsController.dispose();
 }
 
 Future<void> showTransactionSheet(

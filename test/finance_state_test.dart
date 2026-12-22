@@ -53,4 +53,22 @@ void main() {
     expect(state.pendingDeletes, ['transaction-2']);
     expect(state.budgetsPending, isTrue);
   });
+
+  test('restores month-specific savings and pending cloud sync', () async {
+    SharedPreferences.setMockInitialValues({
+      'costpilot.finance.v1.user-1': jsonEncode({
+        'transactions': [],
+        'budgets': {},
+        'savingsByMonth': {'2026-12': 12500},
+        'savingsPending': true,
+      }),
+    });
+    final preferences = await SharedPreferences.getInstance();
+
+    final state = FinanceState.restore(preferences, userId: 'user-1');
+
+    expect(state.savingsForMonth(DateTime(2026, 12)), 12500);
+    expect(state.savingsForMonth(DateTime(2027, 1)), 0);
+    expect(state.savingsPending, isTrue);
+  });
 }

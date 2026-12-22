@@ -39,8 +39,9 @@ key in `lib/config/supabase_config.dart`. These client values are public; never
 put a Supabase `service_role` or secret key in the Flutter app.
 
 1. In Supabase, open **SQL Editor**, paste and run [`supabase/schema.sql`](./supabase/schema.sql).
-   The script creates the transaction and budget tables with per-user Row Level
-   Security policies.
+   The script creates the transaction, budget, and monthly savings tables with
+   per-user Row Level Security policies. If the project database already
+   exists, run the script again to add the monthly savings table.
 2. In **Authentication → Providers**, enable Email. If email confirmation is
    enabled, users must tap the confirmation link in their registration email
    before signing in. Add
@@ -62,7 +63,9 @@ put a Supabase `service_role` or secret key in the Flutter app.
    The finance tables use each authenticated user's ID and Row Level Security
    so one account cannot read another account's records.
 4. Income and expenses are entered manually with **Add transaction**. New
-   accounts start with no sample transactions.
+   accounts start with no sample transactions. Set a monthly savings amount on
+   the dashboard; it must be below that month’s income and is deducted from the
+   available balance.
 5. In SQL Editor, run [`supabase/app_updates.sql`](./supabase/app_updates.sql).
    It creates a single-row app version table. Anonymous users can read release
    metadata; only an administrator using the Supabase dashboard can change it.
@@ -79,7 +82,7 @@ dismissed. Android always asks the user to confirm installation.
 
 To publish a release:
 
-1. Increase both values in `pubspec.yaml`, for example `version: 1.0.6+7`.
+1. Increase both values in `pubspec.yaml`, for example `version: 1.0.7+8`.
    The number after `+` is the Android version code and must increase on every
    release.
 2. Build the APK with
@@ -96,9 +99,9 @@ To publish a release:
    insert into public.app_versions
      (id, latest_version, version_code, apk_url, force_update, release_notes, updated_at)
    values
-     (1, '1.0.6', 7,
+     (1, '1.0.7', 8,
       'https://awoxirbvdqburzosgryt.supabase.co/storage/v1/object/public/costpilot-apk/app-release.apk',
-      false, 'Describe the improvements and fixes in this release.', now())
+      false, 'Monthly savings allocations and balance calculation improvements.', now())
    on conflict (id) do update set
      latest_version = excluded.latest_version,
      version_code = excluded.version_code,
@@ -136,12 +139,14 @@ without internet, the app offers the saved account data offline.
 
 ## Current scope
 
-- Dashboard with monthly totals and a seven-day cash-flow chart
+- Dashboard with monthly totals, editable savings allocations, and a seven-day
+  cash-flow chart
 - Add, edit, and delete income and expense transactions
 - Browse saved transaction history by month and compare monthly income/expenses
 - Category budgets with editable limits
 - Monthly spending breakdown, dark-mode toggle, and English/Bangla UI
-- On-device persistence and per-user Supabase sync for transactions and budgets
+- On-device persistence and per-user Supabase sync for transactions, budgets,
+  and monthly savings
 - Supabase email/password authentication and Row Level Security
 
 SQLite migration, recurring transactions, and PDF/Excel exports are not wired

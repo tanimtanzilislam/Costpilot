@@ -80,6 +80,17 @@ const _bangla = <String, String>{
   'Here’s what’s happening with your money this month.':
       'এই মাসে আপনার আয়-ব্যয়ের সারসংক্ষেপ এখানে দেখুন।',
   'Total balance': 'মোট ব্যালেন্স',
+  'Available balance': 'হাতে থাকা ব্যালেন্স',
+  'After expenses and savings': 'খরচ ও সঞ্চয় বাদে',
+  'Set monthly savings amount': 'মাসিক সঞ্চয়ের পরিমাণ নির্ধারণ',
+  'Set monthly savings': 'মাসিক সঞ্চয় নির্ধারণ',
+  'Monthly income: {amount}': 'মাসিক আয়: {amount}',
+  'Savings must be less than monthly income.':
+      'সঞ্চয়ের পরিমাণ মাসিক আয়ের চেয়ে কম হতে হবে।',
+  'Savings amount': 'সঞ্চয়ের পরিমাণ',
+  'Enter zero or a positive amount.': 'শূন্য বা ধনাত্মক পরিমাণ লিখুন।',
+  'Save savings': 'সঞ্চয় সংরক্ষণ',
+  'Could not save savings: {error}': 'সঞ্চয় সংরক্ষণ করা যায়নি: {error}',
   'This month': 'এই মাস',
   '{count} deposits': '{count}টি জমা',
   '{count} transactions': '{count}টি লেনদেন',
@@ -110,7 +121,8 @@ const _bangla = <String, String>{
   'Spending by category · {month}': 'খাতভিত্তিক ব্যয় · {month}',
   'Add expenses in this month to see the breakdown.':
       'বিস্তারিত দেখতে এই মাসের ব্যয় যোগ করুন।',
-  'You saved {amount} in {month}.': '{month}-এ আপনার সঞ্চয় {amount}।',
+  'You allocated {amount} to savings in {month}.':
+      '{month}-এ সঞ্চয়ের জন্য {amount} বরাদ্দ করেছেন।',
   'Monthly comparison': 'মাসভিত্তিক তুলনা',
   'Income and expenses over the last 6 months': 'গত ৬ মাসের আয় ও ব্যয়',
   'Highest recorded income': 'সর্বোচ্চ নথিভুক্ত আয়',

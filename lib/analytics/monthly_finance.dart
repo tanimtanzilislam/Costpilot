@@ -2,6 +2,19 @@ import '../models/finance_transaction.dart';
 
 DateTime monthStart(DateTime date) => DateTime(date.year, date.month);
 
+double availableBalance({
+  required double income,
+  required double expenses,
+  required double savings,
+}) =>
+    income - expenses - savings;
+
+bool isValidMonthlySavings(double savings, double income) =>
+    savings.isFinite &&
+    income.isFinite &&
+    savings >= 0 &&
+    (savings == 0 || (income > 0 && savings < income));
+
 DateTime shiftMonth(DateTime month, int offset) =>
     DateTime(month.year, month.month + offset);
 

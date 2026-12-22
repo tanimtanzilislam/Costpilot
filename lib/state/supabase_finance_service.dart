@@ -6,10 +6,12 @@ class CloudFinanceData {
   const CloudFinanceData({
     required this.transactions,
     required this.budgets,
+    required this.savingsByMonth,
   });
 
   final List<FinanceTransaction> transactions;
   final Map<String, double> budgets;
+  final Map<String, double> savingsByMonth;
 }
 
 class SupabaseFinanceService {
@@ -27,8 +29,14 @@ class SupabaseFinanceService {
         .order('occurred_on', ascending: false);
     final budgetRows =
         await _client.from('category_budgets').select().eq('user_id', userId);
+    final savingsRows = await _client
+        .from('monthly_savings')
+        .select('month_start, amount')
+        .eq('user_id', userId);
 
-    if (transactionRows.isEmpty && budgetRows.isEmpty) return null;
+    if (transactionRows.isEmpty && budgetRows.isEmpty && savingsRows.isEmpty) {
+      return null;
+    }
 
     final budgets = <String, double>{
       for (final category in expenseCategories) category.name: category.budget,
@@ -36,11 +44,17 @@ class SupabaseFinanceService {
     for (final row in budgetRows) {
       budgets[row['category'] as String] = (row['amount'] as num).toDouble();
     }
+    final savingsByMonth = <String, double>{
+      for (final row in savingsRows)
+        (row['month_start'] as String).substring(0, 7):
+            (row['amount'] as num).toDouble(),
+    };
 
     return CloudFinanceData(
       transactions:
           transactionRows.map(_transactionFromRow).toList(growable: false),
       budgets: budgets,
+      savingsByMonth: savingsByMonth,
     );
   }
 
@@ -54,6 +68,7 @@ class SupabaseFinanceService {
           );
     }
     await saveBudgets(userId, data.budgets);
+    await saveMonthlySavings(userId, data.savingsByMonth);
   }
 
   Future<void> upsertTransaction(
@@ -88,6 +103,23 @@ class SupabaseFinanceService {
             };
           }).toList(),
           onConflict: 'user_id,category',
+        );
+  }
+
+  Future<void> saveMonthlySavings(
+    String userId,
+    Map<String, double> savingsByMonth,
+  ) async {
+    if (savingsByMonth.isEmpty) return;
+    await _client.from('monthly_savings').upsert(
+          savingsByMonth.entries.map((entry) {
+            return {
+              'user_id': userId,
+              'month_start': '${entry.key}-01',
+              'amount': entry.value,
+            };
+          }).toList(),
+          onConflict: 'user_id,month_start',
         );
   }
 

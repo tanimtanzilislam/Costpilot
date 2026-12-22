@@ -4,6 +4,21 @@ import 'package:cost_pilot/analytics/monthly_finance.dart';
 import 'package:cost_pilot/models/finance_transaction.dart';
 
 void main() {
+  test('savings allocation must be below monthly income', () {
+    expect(isValidMonthlySavings(0, 0), isTrue);
+    expect(isValidMonthlySavings(5000, 50000), isTrue);
+    expect(isValidMonthlySavings(50000, 50000), isFalse);
+    expect(isValidMonthlySavings(50001, 50000), isFalse);
+    expect(isValidMonthlySavings(-1, 50000), isFalse);
+  });
+
+  test('available balance subtracts the chosen savings allocation', () {
+    expect(
+      availableBalance(income: 50000, expenses: 20000, savings: 10000),
+      20000,
+    );
+  });
+
   test('summarizes transactions by calendar month and year', () {
     final transactions = [
       _transaction('income-jan', TransactionType.income, 50000, '2025-01-03'),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../analytics/monthly_finance.dart';
 import '../models/finance_transaction.dart';
 import 'supabase_finance_service.dart';
 
@@ -11,20 +12,28 @@ const _storageKey = 'costpilot.finance.v1';
 String _storageKeyFor(String? userId) =>
     userId == null ? _storageKey : '$_storageKey.$userId';
 
+String monthlySavingsKey(DateTime month) =>
+    '${month.year.toString().padLeft(4, '0')}-'
+    '${month.month.toString().padLeft(2, '0')}';
+
 class FinanceState {
   const FinanceState({
     required this.transactions,
     required this.budgets,
+    this.savingsByMonth = const {},
     this.pendingUpserts = const [],
     this.pendingDeletes = const [],
     this.budgetsPending = false,
+    this.savingsPending = false,
   });
 
   final List<FinanceTransaction> transactions;
   final Map<String, double> budgets;
+  final Map<String, double> savingsByMonth;
   final List<String> pendingUpserts;
   final List<String> pendingDeletes;
   final bool budgetsPending;
+  final bool savingsPending;
 
   factory FinanceState.restore(
     SharedPreferences preferences, {
@@ -46,39 +55,56 @@ class FinanceState {
         category.name: (savedBudgets[category.name] as num?)?.toDouble() ??
             category.budget,
     };
+    final savedSavings = Map<String, dynamic>.from(
+      json['savingsByMonth'] as Map<String, dynamic>? ?? const {},
+    );
     return FinanceState(
       transactions: transactions,
       budgets: budgets,
+      savingsByMonth: {
+        for (final entry in savedSavings.entries)
+          if (entry.value is num) entry.key: (entry.value as num).toDouble(),
+      },
       pendingUpserts:
           (json['pendingUpserts'] as List<dynamic>? ?? const []).cast<String>(),
       pendingDeletes:
           (json['pendingDeletes'] as List<dynamic>? ?? const []).cast<String>(),
       budgetsPending: json['budgetsPending'] as bool? ?? false,
+      savingsPending: json['savingsPending'] as bool? ?? false,
     );
   }
 
   Map<String, Object> toJson() => {
         'transactions': transactions.map((item) => item.toJson()).toList(),
         'budgets': budgets,
+        'savingsByMonth': savingsByMonth,
         'pendingUpserts': pendingUpserts,
         'pendingDeletes': pendingDeletes,
         'budgetsPending': budgetsPending,
+        'savingsPending': savingsPending,
       };
 
   FinanceState copyWith({
     List<FinanceTransaction>? transactions,
     Map<String, double>? budgets,
+    Map<String, double>? savingsByMonth,
     List<String>? pendingUpserts,
     List<String>? pendingDeletes,
     bool? budgetsPending,
+    bool? savingsPending,
   }) =>
       FinanceState(
         transactions: transactions ?? this.transactions,
         budgets: budgets ?? this.budgets,
+        savingsByMonth: savingsByMonth ?? this.savingsByMonth,
         pendingUpserts: pendingUpserts ?? this.pendingUpserts,
         pendingDeletes: pendingDeletes ?? this.pendingDeletes,
         budgetsPending: budgetsPending ?? this.budgetsPending,
+        savingsPending: savingsPending ?? this.savingsPending,
       );
+
+  double savingsForMonth(DateTime month) =>
+      savingsByMonth[monthlySavingsKey(month)] ?? 0;
 }
 
 FinanceState _emptyState() => FinanceState(
@@ -156,6 +182,30 @@ class FinanceController extends StateNotifier<FinanceState> {
     if (_activeUserId != null) await _syncWithContext('budgets');
   }
 
+  Future<void> saveMonthlySavings(DateTime month, double amount) async {
+    final rows = transactionsInMonth(state.transactions, month);
+    final income = rows
+        .where((item) => item.type == TransactionType.income)
+        .fold<double>(0, (total, item) => total + item.amount);
+    if (!isValidMonthlySavings(amount, income)) {
+      throw ArgumentError(
+        'Savings must be zero or less than this month’s total income.',
+      );
+    }
+
+    final savingsByMonth = {
+      ...state.savingsByMonth,
+      monthlySavingsKey(month): amount,
+    };
+    final userId = _activeUserId;
+    state = state.copyWith(
+      savingsByMonth: savingsByMonth,
+      savingsPending: userId == null ? state.savingsPending : true,
+    );
+    await _persist();
+    if (userId != null) await _syncWithContext('monthly savings');
+  }
+
   Future<void> switchToAccount(
     String userId, {
     required FinanceState localState,
@@ -174,6 +224,7 @@ class FinanceController extends StateNotifier<FinanceState> {
         CloudFinanceData(
           transactions: localState.transactions,
           budgets: localState.budgets,
+          savingsByMonth: localState.savingsByMonth,
         ),
       );
     }
@@ -185,6 +236,7 @@ class FinanceController extends StateNotifier<FinanceState> {
         : FinanceState(
             transactions: cloudData.transactions,
             budgets: cloudData.budgets,
+            savingsByMonth: cloudData.savingsByMonth,
           );
     await _persist();
     _loadedUserId = userId;
@@ -218,6 +270,7 @@ class FinanceController extends StateNotifier<FinanceState> {
       CloudFinanceData(
         transactions: localState.transactions,
         budgets: localState.budgets,
+        savingsByMonth: localState.savingsByMonth,
       ),
     );
     final cloudData = await _service.loadState(userId);
@@ -226,6 +279,7 @@ class FinanceController extends StateNotifier<FinanceState> {
         : FinanceState(
             transactions: cloudData.transactions,
             budgets: cloudData.budgets,
+            savingsByMonth: cloudData.savingsByMonth,
           );
     await _persist();
   }
@@ -239,6 +293,7 @@ class FinanceController extends StateNotifier<FinanceState> {
       state = FinanceState(
         transactions: cloudData.transactions,
         budgets: cloudData.budgets,
+        savingsByMonth: cloudData.savingsByMonth,
       );
       await _persist();
     }
@@ -282,6 +337,12 @@ class FinanceController extends StateNotifier<FinanceState> {
     if (state.budgetsPending) {
       await _service.saveBudgets(userId, state.budgets);
       state = state.copyWith(budgetsPending: false);
+      await _persist();
+    }
+
+    if (state.savingsPending) {
+      await _service.saveMonthlySavings(userId, state.savingsByMonth);
+      state = state.copyWith(savingsPending: false);
       await _persist();
     }
   }
