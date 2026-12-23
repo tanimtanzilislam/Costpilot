@@ -23,6 +23,21 @@ void main() {
       );
     });
 
+    test('translates bKash launch actions', () {
+      expect(
+        localizedText(const Locale('bn'), 'Go to bKash'),
+        'bKash-এ যান',
+      );
+      expect(
+        localizedText(
+          const Locale('bn'),
+          'Could not open bKash: {error}',
+          values: const {'error': 'Unavailable'},
+        ),
+        'bKash খোলা যায়নি: Unavailable',
+      );
+    });
+
     test('localizes a dynamic APK HTTP error', () {
       expect(
         localizedText(const Locale('bn'), 'APK download failed with HTTP 503.'),

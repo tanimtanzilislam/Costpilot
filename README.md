@@ -82,7 +82,7 @@ dismissed. Android always asks the user to confirm installation.
 
 To publish a release:
 
-1. Increase both values in `pubspec.yaml`, for example `version: 1.0.7+8`.
+1. Increase both values in `pubspec.yaml`, for example `version: 1.0.8+9`.
    The number after `+` is the Android version code and must increase on every
    release.
 2. Build the APK with
@@ -99,9 +99,9 @@ To publish a release:
    insert into public.app_versions
      (id, latest_version, version_code, apk_url, force_update, release_notes, updated_at)
    values
-     (1, '1.0.7', 8,
+     (1, '1.0.8', 9,
       'https://awoxirbvdqburzosgryt.supabase.co/storage/v1/object/public/costpilot-apk/app-release.apk',
-      false, 'Monthly savings allocations and balance calculation improvements.', now())
+      false, 'bKash launch from the dashboard. / ড্যাশবোর্ড থেকে bKash খোলার সুবিধা।', now())
    on conflict (id) do update set
      latest_version = excluded.latest_version,
      version_code = excluded.version_code,
@@ -141,6 +141,7 @@ without internet, the app offers the saved account data offline.
 
 - Dashboard with monthly totals, editable savings allocations, and a seven-day
   cash-flow chart
+- Dashboard shortcut to launch bKash on Android or open the bKash website on web
 - Add, edit, and delete income and expense transactions
 - Browse saved transaction history by month and compare monthly income/expenses
 - Category budgets with editable limits

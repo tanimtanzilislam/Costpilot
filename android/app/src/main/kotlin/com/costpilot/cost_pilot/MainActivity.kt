@@ -1,6 +1,7 @@
 package com.costpilot.cost_pilot
 
 import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -13,6 +14,51 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.costpilot/bkash_launcher",
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "open") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+
+            val bkashPackage = "com.bKash.customerapp"
+            val launchIntent = packageManager.getLaunchIntentForPackage(bkashPackage)
+            if (launchIntent != null) {
+                if (startActivityIfAvailable(launchIntent)) {
+                    result.success("app")
+                } else {
+                    result.error(
+                        "bkash_launch_failed",
+                        "Android could not open the installed bKash app.",
+                        null,
+                    )
+                }
+                return@setMethodCallHandler
+            }
+
+            val storeIntent = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("market://details?id=$bkashPackage"),
+            )
+            val webStoreIntent = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://play.google.com/store/apps/details?id=$bkashPackage"),
+            )
+            if (startActivityIfAvailable(storeIntent) ||
+                startActivityIfAvailable(webStoreIntent)
+            ) {
+                result.success("store")
+            } else {
+                result.error(
+                    "bkash_store_unavailable",
+                    "Android could not open Google Play for bKash.",
+                    null,
+                )
+            }
+        }
+
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.costpilot/app_update_installer",
@@ -72,6 +118,17 @@ class MainActivity : FlutterActivity() {
                     null,
                 )
             }
+        }
+    }
+
+    private fun startActivityIfAvailable(intent: Intent): Boolean {
+        return try {
+            startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
         }
     }
 }

@@ -91,6 +91,13 @@ const _bangla = <String, String>{
   'Enter zero or a positive amount.': 'শূন্য বা ধনাত্মক পরিমাণ লিখুন।',
   'Save savings': 'সঞ্চয় সংরক্ষণ',
   'Could not save savings: {error}': 'সঞ্চয় সংরক্ষণ করা যায়নি: {error}',
+  'Want to send money?': 'টাকা পাঠাতে চান?',
+  'Open bKash to choose a recipient and send money.':
+      'প্রাপক বেছে টাকা পাঠাতে bKash খুলুন।',
+  'Go to bKash': 'bKash-এ যান',
+  'bKash is not installed. Opening Google Play.':
+      'bKash ইনস্টল করা নেই। Google Play খোলা হচ্ছে।',
+  'Could not open bKash: {error}': 'bKash খোলা যায়নি: {error}',
   'This month': 'এই মাস',
   '{count} deposits': '{count}টি জমা',
   '{count} transactions': '{count}টি লেনদেন',

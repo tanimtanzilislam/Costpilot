@@ -1,10 +1,12 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
 import '../analytics/monthly_finance.dart';
 import '../l10n/app_localizations.dart';
 import '../models/finance_transaction.dart';
+import '../services/bkash_launcher.dart';
 import '../state/providers.dart';
 import 'account_sheet.dart';
 import 'settings_screen.dart';
@@ -303,6 +305,57 @@ class DashboardTab extends ConsumerWidget {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.send_to_mobile_rounded,
+                      color: Color(0xFFE2136E),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            appText(context, 'Want to send money?'),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            appText(
+                              context,
+                              'Open bKash to choose a recipient and send money.',
+                            ),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _openBkash(context),
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: Text(appText(context, 'Go to bKash')),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: 16),
         _CashFlowCard(transactions: state.transactions),
         const SizedBox(height: 16),
@@ -314,6 +367,48 @@ class DashboardTab extends ConsumerWidget {
         const SizedBox(height: 16),
         _RecentTransactionsCard(transactions: rows.take(5).toList()),
       ],
+    );
+  }
+}
+
+Future<void> _openBkash(BuildContext context) async {
+  try {
+    final destination = await BkashLauncher().open();
+    if (!context.mounted) return;
+    if (destination == BkashLaunchDestination.store) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            appText(context, 'bKash is not installed. Opening Google Play.'),
+          ),
+        ),
+      );
+    }
+  } on PlatformException catch (error) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          appText(
+            context,
+            'Could not open bKash: {error}',
+            values: {'error': error.message ?? error.code},
+          ),
+        ),
+      ),
+    );
+  } on StateError catch (error) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          appText(
+            context,
+            'Could not open bKash: {error}',
+            values: {'error': error.message},
+          ),
+        ),
+      ),
     );
   }
 }
